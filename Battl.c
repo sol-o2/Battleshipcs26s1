@@ -17,7 +17,7 @@ int computer(){
     
 }
 
-int Player(){
+int PlayerInit(){
     // Board design, 10x10 board with 2 properties, what is present and another for if its sunk or not
     int board[10][10][2];
     // filling the board with water    
@@ -36,5 +36,5 @@ int Player(){
     Submarine == 3; code 4
     Destroyer == 2; code 5
     */
-    
+
 }
