@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 
 int html(){
 
@@ -35,5 +36,5 @@ int Player(){
     Submarine == 3; code 4
     Destroyer == 2; code 5
     */
-
+    
 }
