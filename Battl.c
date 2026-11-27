@@ -2,6 +2,11 @@
 #include <stdlib.h>
 
 int html(){
+    FILE *file = fopen("index.html", "w");
+    if (file != NULL){
+        printf("Failed to create file");
+    }
+    
 
 }
 
@@ -18,7 +23,7 @@ int computer(){
 }
 
 int PlayerInit(){
-    // Board design, 10x10 board with 2 properties, what is present and another for if its sunk or not
+    // Board design, 10x10 board with 3 properties, what is present, section details and current status
     int board[10][10][2];
     // filling the board with water    
     for (int i = 0; i < 10; i++){
