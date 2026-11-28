@@ -1,5 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <time.h>
+
 
 int html(){
     FILE *file = fopen("index.html", "w");
@@ -18,7 +20,21 @@ int js(){
     
 }
 
-int computer(){
+int computerInit(){
+    //setting the seed
+    int seed = time(NULL);
+    srand(seed);
+    //setting the board for the computer;
+    int ship[5][2] = {{1, 5}, {2, 4},{3, 3}, {4, 3}, {5, 2}};
+    int orientation;
+    // placing ships for the computer in the same order but randomized
+    for (int i = 0; i<10;i++){
+        orientation = 0;
+        orientation = rand() % 4;
+        // this ggives 0,1,2,3. we assign these as NSEW
+        
+    }
+    
     
 }
 
