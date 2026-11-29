@@ -34,13 +34,13 @@ int js(){
 // 1 => Ship Section assuming ship exists aka 0 is 0 water
 // 2 => status of the part, 0 for untouched, 1 for hit, 2 for miss
 
-int CanPlace(int x, int y, int dir, int shipLength){
+int CanPlace(int x, int y, int dir, int shipLength, int board[10][10][3]){
     // XY coords and dir for orientation
     // checking direction wise
     if (dir == 0){
         //from the given coordinate check upwards
         //  y coordinate is irrelevant
-        if (x < shipLength){
+        if (x < shipLength - 1){
             return -1;
         }        
     }
@@ -52,20 +52,20 @@ int CanPlace(int x, int y, int dir, int shipLength){
         }        
     }
     if (dir == 2){
-        //from the given coordinate check Right (east)
+        //from the given coordinate check west (left)
+        //  x coordinate is irrelevant
+        if (y < shipLength -1){
+            return -1;
+        }        
+    }
+    if (dir == 3){
+        //from the given coordinate check eastright
         //  x coordinate is irrelevant
         if (10 - y < shipLength){
             return -1;
         }        
     }
-    if (dir == 3){
-        //from the given coordinate check Westward left
-        //  x coordinate is irrelevant
-        if (y < shipLength){
-            return -1;
-        }        
-    }
-    // all errors taken care of
+        // all errors taken care of
     return 0;
 }
 
@@ -76,33 +76,38 @@ int PlaceFunc(int x, int y, int dir, int shipLength, int board[10][10][3], int s
     else{
        if (dir == 0){
             int section_count = 1;
-            for (int i = 0; i <= shipLength; i++){
-                board[x][y-i][0] = shipID;
-                board[x][y-i][1] = section_count;
-                board[x][y-i][2] = 0;
+            for (int i = 0; i < shipLength; i++){
+                board[x-i][y][0] = shipID;
+                board[x-i][y][1] = section_count;
+                board[x-i][y][2] = 0;
                 section_count++;
         }        
     }
     if (dir == 1){
-        //from the given coordinate check Downwards
-        //  y coordinate is irrelevant
-        if (10 - x < shipLength){
-            return -1;
+            int section_count = 1;
+            for (int j = 0; j <shipLength; j++){
+                board[x+j][y][0] = shipID;
+                board[x+j][y][1] = section_count;
+                board[x+j][y][2] = 0;
+                section_count++;
         }        
     }
     if (dir == 2){
-        //from the given coordinate check Right (east)
-        //  x coordinate is irrelevant
-        if (10 - y < shipLength){
-            return -1;
+            int section_count = 1;
+            for (int k = 0; k < shipLength; k++){
+                board[x][y-k][0] = shipID;
+                board[x][y-k][1] = section_count;
+                board[x][y-k][2] = 0;
+                section_count++;
         }        
     }
     if (dir == 3){
-        //from the given coordinate check Westward left
-        //  x coordinate is irrelevant
-        if (y < shipLength){
-            return -1;
-        }        
+        int section_count = 1;
+            for (int l = 0; l < shipLength; l++){
+                board[x][y+l][0] = shipID;
+                board[x][y+l][1] = section_count;
+                board[x][y+l][2] = 0;
+                section_count++;        
     } 
     }
 
