@@ -2,7 +2,8 @@
 #include <stdlib.h>
 #include <time.h>
 
-const int ship[5] = {5, 4, 3, 3, 2};
+const int shipLength[5] = {5, 4, 3, 3, 2};
+const int shipID[5] = {1, 2, 3, 4, 5};
 
 int setSeed(int inputSeed){
     if (inputSeed == 0){
@@ -31,36 +32,36 @@ int js(){
 // IDs of boards
 // for each cell, 0 => ship ID (0 to 5)
 // 1 => Ship Section assuming ship exists aka 0 is 0 water
-// 2 => status of the part, 0 for null, 1 for sunk, 2 for good
+// 2 => status of the part, 0 for untouched, 1 for hit, 2 for miss
 
-int CanPlace(int x, int y, int dir, int ship){
+int CanPlace(int x, int y, int dir, int shipLength){
     // XY coords and dir for orientation
     // checking direction wise
     if (dir == 0){
         //from the given coordinate check upwards
-        //  X coordinate is irrelevant
-        if (y < ship){
+        //  y coordinate is irrelevant
+        if (x < shipLength){
             return -1;
         }        
     }
     if (dir == 1){
         //from the given coordinate check Downwards
-        //  X coordinate is irrelevant
-        if (10 - y < ship){
+        //  y coordinate is irrelevant
+        if (10 - x < shipLength){
             return -1;
         }        
     }
     if (dir == 2){
         //from the given coordinate check Right (east)
-        //  y coordinate is irrelevant
-        if (10 - x < ship){
+        //  x coordinate is irrelevant
+        if (10 - y < shipLength){
             return -1;
         }        
     }
     if (dir == 3){
         //from the given coordinate check Westward left
-        //  y coordinate is irrelevant
-        if (x < ship){
+        //  x coordinate is irrelevant
+        if (y < shipLength){
             return -1;
         }        
     }
@@ -68,12 +69,41 @@ int CanPlace(int x, int y, int dir, int ship){
     return 0;
 }
 
-int PlaceFunc(int x, int y, int dir, int ship){
-    if (CanPlace(x, y, dir, ship == -1)) {
+int PlaceFunc(int x, int y, int dir, int shipLength, int board[10][10][3], int shipID){
+    if (CanPlace(x, y, dir, shipLength) == -1) {
         // invalid coords
     }
     else{
-
+       if (dir == 0){
+            int section_count = 1;
+            for (int i = 0; i <= shipLength; i++){
+                board[x][y-i][0] = shipID;
+                board[x][y-i][1] = section_count;
+                board[x][y-i][2] = 0;
+                section_count++;
+        }        
+    }
+    if (dir == 1){
+        //from the given coordinate check Downwards
+        //  y coordinate is irrelevant
+        if (10 - x < shipLength){
+            return -1;
+        }        
+    }
+    if (dir == 2){
+        //from the given coordinate check Right (east)
+        //  x coordinate is irrelevant
+        if (10 - y < shipLength){
+            return -1;
+        }        
+    }
+    if (dir == 3){
+        //from the given coordinate check Westward left
+        //  x coordinate is irrelevant
+        if (y < shipLength){
+            return -1;
+        }        
+    } 
     }
 
 }
@@ -102,12 +132,12 @@ int computerInit(){
 
 int PlayerInit(){
     // Board design, 10x10 board with 3 properties, what is present, section details and current status
-    int board[10][10][3];
+    int playerBoard[10][10][3];
     // filling the board with water    
     for (int i = 0; i < 10; i++){
         for (int j = 0; j < 10; j++){
             for(int k = 0; k < 3; k++){
-                board[i][j][k] = 0; // 0 for water
+                playerBoard[i][j][k] = 0; // 0 for water
             }
 
         }
