@@ -8,6 +8,7 @@ int html(){
     if (file != NULL){
         printf("Failed to create file");
     }
+    fputs("<!DOCTYPE HTML>\n", file);
     
 
 }
@@ -32,6 +33,7 @@ int computerInit(){
         orientation = 0;
         orientation = rand() % 4;
         // this ggives 0,1,2,3. we assign these as NSEW
+        //placing logic 
         
     }
     
@@ -43,7 +45,7 @@ int PlayerInit(){
     int board[10][10][2];
     // filling the board with water    
     for (int i = 0; i < 10; i++){
-        for (int j = 0; i < 10; j++){
+        for (int j = 0; j < 10; j++){
             for(int k = 0; i < 2; k++){
                 board[i][j][k] = 0; // 0 for water
             }
