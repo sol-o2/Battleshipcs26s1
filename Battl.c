@@ -5,6 +5,10 @@
 const int shipLength[5] = {5, 4, 3, 3, 2};
 const int shipID[5] = {1, 2, 3, 4, 5};
 
+int main(){
+    printf("Compiled");
+}
+
 int setSeed(int inputSeed){
     if (inputSeed == 0){
         inputSeed = time(NULL);
@@ -65,12 +69,16 @@ int CanPlace(int x, int y, int dir, int shipLength, int board[10][10][3]){
             return -1;
         }        
     }
-        // all errors taken care of
+    // overlap protection
+    if (board[x][y][0] != 0){
+        return -1;
+    }
+    // all errors taken care of
     return 0;
 }
 
 int PlaceFunc(int x, int y, int dir, int shipLength, int board[10][10][3], int shipID){
-    if (CanPlace(x, y, dir, shipLength) == -1) {
+    if (CanPlace(x, y, dir, shipLength, board) == -1) {
         // invalid coords
     }
     else{
@@ -107,10 +115,11 @@ int PlaceFunc(int x, int y, int dir, int shipLength, int board[10][10][3], int s
                 board[x][y+l][0] = shipID;
                 board[x][y+l][1] = section_count;
                 board[x][y+l][2] = 0;
-                section_count++;        
-    } 
+                section_count++;     
+            } 
     }
 
+    }
 }
 
 int computerInit(){
