@@ -80,6 +80,7 @@ int CanPlace(int x, int y, int dir, int shipLength, int board[10][10][3]){
 int PlaceFunc(int x, int y, int dir, int shipLength, int board[10][10][3], int shipID){
     if (CanPlace(x, y, dir, shipLength, board) == -1) {
         // invalid coords
+        return -1;
     }
     else{
        if (dir == 0){
@@ -123,15 +124,6 @@ int PlaceFunc(int x, int y, int dir, int shipLength, int board[10][10][3], int s
 }
 
 int computerInit(){
-    //setting the board for the computer;
-    int orientation;
-    // placing ships for the computer in the same order but randomized
-    for (int i = 0; i<10;i++){
-        orientation = 0;
-        orientation = rand() % 4;
-        // this ggives 0,1,2,3. we assign these as NSEW
-        //placing logic
-    }
     int computerBoard[10][10][3]; 
     // prefilling with water cuz c is fast and i dont care
     for (int i = 0; i < 10; i++){
@@ -141,6 +133,20 @@ int computerInit(){
             }
 
         }
+    }
+}
+
+int computerPlace(int cBoard[10][10][3]){
+    //Placing the boats
+    //setting the board for the computer;
+    int orientation;
+    // placing ships for the computer in the same order but randomized
+    for (int i = 1; i<=5;i++){
+        orientation = 0;
+        orientation = rand() % 4;
+        // this ggives 0,1,2,3. we assign these as NSEW
+        //placing logic
+        
     }
 }
 
