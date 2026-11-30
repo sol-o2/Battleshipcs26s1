@@ -77,7 +77,7 @@ int CanPlace(int x, int y, int dir, int shipLength, int board[10][10][3]){
     return 0;
 }
 
-int PlaceFunc(int x, int y, int dir, int shipLength, int board[10][10][3], int shipID){
+int PlaceFunc(int x, int y, int dir, int shipLength, int board[10][10][3], int shipID, int fillStats[10][10][1]){
     if (CanPlace(x, y, dir, shipLength, board) == -1) {
         // invalid coords
         return -1;
@@ -89,6 +89,7 @@ int PlaceFunc(int x, int y, int dir, int shipLength, int board[10][10][3], int s
                 board[x-i][y][0] = shipID;
                 board[x-i][y][1] = section_count;
                 board[x-i][y][2] = 0;
+                fillStats[x-i][y][1] = 1;
                 section_count++;
         }        
     }
@@ -98,6 +99,7 @@ int PlaceFunc(int x, int y, int dir, int shipLength, int board[10][10][3], int s
                 board[x+j][y][0] = shipID;
                 board[x+j][y][1] = section_count;
                 board[x+j][y][2] = 0;
+                fillStats[x+j][y][1] = 1;
                 section_count++;
         }        
     }
@@ -107,6 +109,7 @@ int PlaceFunc(int x, int y, int dir, int shipLength, int board[10][10][3], int s
                 board[x][y-k][0] = shipID;
                 board[x][y-k][1] = section_count;
                 board[x][y-k][2] = 0;
+                fillStats[x][y-k][1] = 1;
                 section_count++;
         }        
     }
@@ -116,6 +119,7 @@ int PlaceFunc(int x, int y, int dir, int shipLength, int board[10][10][3], int s
                 board[x][y+l][0] = shipID;
                 board[x][y+l][1] = section_count;
                 board[x][y+l][2] = 0;
+                fillStats[x][y+l][1] = 1;
                 section_count++;     
             } 
     }
@@ -140,6 +144,7 @@ int computerPlace(int cBoard[10][10][3], int ShipID[5], int ShipLen[5]){
     //Placing the boats
     //setting the board for the computer;
     int orientation;
+    int fillStats[10][10][1];
     // placing ships for the computer in the same order but randomized
 
     for (int i = 1; i<=5;i++){
