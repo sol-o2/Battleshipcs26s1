@@ -136,17 +136,18 @@ int computerInit(){
     }
 }
 
-int computerPlace(int cBoard[10][10][3]){
+int computerPlace(int cBoard[10][10][3], int ShipID[5], int ShipLen[5]){
     //Placing the boats
     //setting the board for the computer;
     int orientation;
     // placing ships for the computer in the same order but randomized
+
     for (int i = 1; i<=5;i++){
         orientation = 0;
         orientation = rand() % 4;
         // this ggives 0,1,2,3. we assign these as NSEW
         //placing logic
-        
+
     }
 }
 
