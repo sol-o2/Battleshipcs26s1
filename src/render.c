@@ -15,8 +15,7 @@
 static bool append_document_start(
     StringBuffer *output,
     const char *title,
-    bool refresh,
-    bool include_interaction_script
+    const char *page_path
 )
 {
     APPEND(string_buffer_append(
@@ -24,34 +23,19 @@ static bool append_document_start(
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
     ));
-    if (refresh) {
-        APPEND(string_buffer_append(
-            output,
-            "<meta http-equiv=\"refresh\" content=\"1;url=/game\">"
-        ));
-    }
     APPEND(string_buffer_append(output, "<title>"));
     APPEND(string_buffer_append_html_escaped(output, title));
     APPEND(string_buffer_append(
         output,
         "</title><link rel=\"stylesheet\" href=\"/style.css\">"
     ));
-    if (include_interaction_script) {
-        APPEND(string_buffer_append(
-            output,
-            "<script src=\"/app.js\" defer></script>"
-        ));
-    }
     APPEND(string_buffer_append(
         output,
-        "</head><body>"
-        "<header class=\"topbar\"><a class=\"brand\" href=\"/\">"
-        "<span class=\"brand-mark\">BS</span><span>BATTLESHIP"
-        "<small>TACTICAL SYSTEMS / 01</small></span></a>"
-        "<span class=\"topbar-status\">LOCAL DEFENSE NETWORK "
-        "<i class=\"status-light\"></i> ONLINE</span></header>"
-        "<main class=\"page-shell\">"
+        "<script src=\"/app.js\" defer></script></head><body>"
+        "<main class=\"page-shell\" data-page-path=\""
     ));
+    APPEND(string_buffer_append_html_escaped(output, page_path));
+    APPEND(string_buffer_append(output, "\">"));
     return true;
 }
 
@@ -59,7 +43,7 @@ static bool append_document_end(StringBuffer *output)
 {
     return string_buffer_append(
         output,
-        "</main><footer>TACTICAL COMMAND // LOCAL SIMULATION</footer>"
+        "</main><footer>FRONTIER DEFENSE GRID // PILOT SIMULATION</footer>"
         "</body></html>"
     );
 }
@@ -349,16 +333,16 @@ bool render_deployment_page(
         ? DIFFICULTY_TRAINING_SIM
         : game->difficulty;
     APPEND(append_document_start(
-        output, "Battleship // Deployment", false, true
+        output, "Battleship // Deployment", "/"
     ));
     APPEND(string_buffer_append(
         output,
-        "<section class=\"hero\"><p class=\"eyebrow\">PILOT LINK / "
-        "FLEET COMMAND</p><h1>HOLD THE <em>LINE</em></h1>"
+        "<section class=\"hero\"><p class=\"eyebrow\">FRONTIER OPS / "
+        "PILOT LINK</p><h1>HOLD THE <em>LINE</em></h1>"
         "<p class=\"lede\">Configure your defense simulation and prepare "
         "to deploy the fleet.</p></section><section class=\"panel config-panel\">"
-        "<div class=\"panel-heading\"><span>01 / MISSION CONFIGURATION</span>"
-        "<span class=\"panel-code\">LINK // READY</span></div>"
+        "<div class=\"panel-heading\"><span>01 / DROP CONFIGURATION</span>"
+        "<span class=\"panel-code\">PILOT LINK // READY</span></div>"
     ));
     APPEND(append_notice(output, notice, NULL));
     APPEND(string_buffer_append(
@@ -411,7 +395,7 @@ bool render_placement_page(
         return false;
     }
     APPEND(append_document_start(
-        output, "Battleship // Fleet Placement", false, true
+        output, "Battleship // Fleet Placement", "/place"
     ));
     APPEND(string_buffer_append(
         output,
@@ -510,11 +494,11 @@ bool render_combat_page(
     }
     const bool in_combat = game->phase == GAME_PHASE_COMBAT;
     APPEND(append_document_start(
-        output, "Battleship // Combat", in_combat, false
+        output, "Battleship // Combat", "/game"
     ));
     APPEND(string_buffer_append(
         output,
-        "<section class=\"page-heading\"><p class=\"eyebrow\">03 / "
+        "<section class=\"page-heading\"><p class=\"eyebrow\">03 / FRONTIER "
         "COMBAT OPERATIONS</p><h1>ENGAGE THE <em>HOSTILE FLEET</em></h1>"
         "</section>"
     ));
@@ -532,7 +516,8 @@ bool render_combat_page(
         output,
         "<section class=\"hud\"><div><small>PHASE</small><strong>%s</strong></div>"
         "<div><small>TURN</small><strong>%s</strong></div>"
-        "<div><small>ELAPSED</small><strong>%02lu:%02lu</strong></div>"
+        "<div><small>ELAPSED</small><strong data-game-started-at=\"%lld\" "
+        "data-timer-active=\"%s\">%02lu:%02lu</strong></div>"
         "<div><small>SEED</small><strong>%u</strong></div>"
         "<div><small>THREAT</small><strong>%s</strong></div>"
         "<div><small>FRIENDLY FLEET</small><strong>%u / 5</strong></div>"
@@ -541,6 +526,8 @@ bool render_combat_page(
         "<strong>%u</strong><span class=\"shells\">",
         in_combat ? "COMBAT" : "MISSION COMPLETE",
         game->current_turn == GAME_TURN_PLAYER ? "PLAYER" : "COMPUTER",
+        (long long)game->started_at,
+        in_combat && game->started_at != 0 ? "true" : "false",
         elapsed / 60,
         elapsed % 60,
         game->actual_seed,
@@ -624,10 +611,52 @@ bool render_interaction_script(StringBuffer *output)
 
     APPEND(string_buffer_append(
         output,
-        "(()=>{const difficultyInput=document.querySelector('#difficulty-select');"
-        "const difficultyOutput=document.querySelector('[data-difficulty-name]');"
-        "const difficultyNames=['Training Sim','Certified Grunt','Pilot','Predator',"
-        "'Titan Protocol'];function updateDifficulty(){if(!difficultyInput)return;"
+        "(()=>{const main=document.querySelector('.page-shell');if(!main)return;"
+        "function setActionStatus(message,state){let status=main.querySelector("
+        "'[data-action-status]');if(!status){status=document.createElement('p');"
+        "status.className='notice action-status';status.dataset.actionStatus='true';"
+        "status.setAttribute('role','status');const heading=main.querySelector("
+        "'.hero,.page-heading');if(heading)heading.insertAdjacentElement('afterend',status);"
+        "else main.prepend(status)}status.dataset.state=state;status.textContent=message}"
+        "async function submitForm(form){const body=new URLSearchParams(new FormData(form));"
+        "main.setAttribute('aria-busy','true');main.querySelectorAll('button,input,select')"
+        ".forEach(control=>control.disabled=true);"
+        "setActionStatus('UPLINK ACTIVE / TRANSMITTING ORDER...','pending');"
+        "try{const response=await fetch(form.action,{method:'POST',"
+        "headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8',"
+        "'X-Requested-With':'Battleship-Async'},body,cache:'no-store',"
+        "credentials:'same-origin'});const contentType=response.headers.get('content-type')||'';"
+        "const html=await response.text();if(!contentType.toLowerCase().includes('text/html'))"
+        "throw new Error(`Server returned HTTP ${response.status}: ${html||'unexpected response'}`);"
+        "const nextDocument=new DOMParser().parseFromString(html,'text/html');"
+        "const nextMain=nextDocument.querySelector('.page-shell');"
+        "if(!nextMain)throw new Error('The server response did not contain the game screen.');"
+        "document.title=nextDocument.title;const nextPath=nextMain.dataset.pagePath;"
+        "if(nextPath){main.dataset.pagePath=nextPath;"
+        "if(location.pathname!==nextPath)history.replaceState(null,'',nextPath)}"
+        "main.innerHTML=nextMain.innerHTML;"
+        "main.removeAttribute('aria-busy');initializePage();"
+        "const heading=main.querySelector('.hero h1,.page-heading h1');"
+        "if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}"
+        "if(!response.ok&&!main.querySelector('.notice'))"
+        "setActionStatus(`SERVER REJECTED THE ORDER (HTTP ${response.status}).`,'error')"
+        "}catch(error){console.error('Async game action failed:',error);"
+        "setActionStatus(`UPLINK ERROR / ${error.message}. Your command status is unknown; "
+        "inspect the board before retrying.`,'error');"
+        "main.removeAttribute('aria-busy');main.querySelectorAll('button,input,select')"
+        ".forEach(control=>control.disabled=false)}}"
+        "main.addEventListener('submit',event=>{const form=event.target;"
+        "if(!(form instanceof HTMLFormElement)||form.method.toUpperCase()!=='POST')return;"
+        "event.preventDefault();if(main.getAttribute('aria-busy')==='true')return;"
+        "submitForm(form)});"
+    ));
+    APPEND(string_buffer_append(
+        output,
+        "function initializePage(){const difficultyInput=document.querySelector("
+        "'#difficulty-select');const difficultyOutput=document.querySelector("
+        "'[data-difficulty-name]');const difficultyNames=['Training Sim',"
+        "'Certified Grunt','Pilot','Predator','Titan Protocol'];"
+        "function updateDifficulty(){if(!difficultyInput)return;"
         "const level=Number(difficultyInput.value);"
         "difficultyInput.style.setProperty('--range-progress',`${(level-1)*25}%`);"
         "if(difficultyOutput)difficultyOutput.textContent=difficultyNames[level-1];"
@@ -698,15 +727,26 @@ bool render_interaction_script(StringBuffer *output)
         "document.querySelectorAll('[data-heading]').forEach(button=>"
         "button.addEventListener('click',()=>setDirection(Number(button.dataset.heading))));"
         "directionSelect.addEventListener('change',()=>setDirection(Number(directionSelect.value)));"
-        "document.addEventListener('keydown',event=>{if(event.altKey||event.ctrlKey||"
-        "event.metaKey||event.target.matches('input,select,textarea,[contenteditable=true]'))return;"
-        "const key=event.key.toLowerCase();const headings={arrowup:0,w:0,arrowdown:1,s:1,"
-        "arrowleft:2,a:2,arrowright:3,d:3};if(Object.prototype.hasOwnProperty.call(headings,key)){"
-        "event.preventDefault();setDirection(headings[key])}});"
         "shipSelect.addEventListener('change',()=>setShip(shipSelect.value));"
         "rowSelect.addEventListener('change',()=>{origin.row=Number(rowSelect.value);updatePreview()});"
         "columnSelect.addEventListener('change',()=>{origin.column=Number(columnSelect.value);"
-        "updatePreview()});setShip(selectedShip);setDirection(direction)})();"
+        "updatePreview()});setShip(selectedShip);setDirection(direction)}"
+        "initializePage();document.addEventListener('keydown',event=>{"
+        "if(event.altKey||event.ctrlKey||event.metaKey||"
+        "event.target.matches('input,select,textarea,[contenteditable=true]'))return;"
+        "const directionSelect=document.querySelector('#direction-select');"
+        "if(!directionSelect)return;const key=event.key.toLowerCase();"
+        "const headings={arrowup:0,w:0,arrowdown:1,s:1,arrowleft:2,a:2,arrowright:3,d:3};"
+        "if(Object.prototype.hasOwnProperty.call(headings,key)){event.preventDefault();"
+        "directionSelect.value=String(headings[key]);"
+        "directionSelect.dispatchEvent(new Event('change',{bubbles:true}))}});"
+        "setInterval(()=>{const clock=document.querySelector("
+        "'[data-timer-active=\"true\"]');if(!clock)return;"
+        "const startedAt=Number(clock.dataset.gameStartedAt);"
+        "if(!Number.isFinite(startedAt)||startedAt<=0)return;"
+        "const elapsed=Math.max(0,Math.floor(Date.now()/1000-startedAt));"
+        "clock.textContent=`${String(Math.floor(elapsed/60)).padStart(2,'0')}:"
+        "${String(elapsed%60).padStart(2,'0')}`},1000)})();"
     ));
     return true;
 }
@@ -723,34 +763,37 @@ bool render_stylesheet(StringBuffer *output)
         "--text:#E8EAED;--muted:#909AA4}*{box-sizing:border-box}"
         "body{margin:0;background:var(--bg);color:var(--text);font-family:"
         "Consolas,'Courier New',monospace;background-image:linear-gradient("
-        "rgba(255,255,255,.018) 1px,transparent 1px);background-size:100% 4px}"
-        ".topbar{height:74px;border-bottom:1px solid var(--border);display:"
-        "flex;justify-content:space-between;align-items:center;padding:0 5vw;"
-        "background:#10151a}.brand{display:flex;gap:12px;align-items:center;"
-        "color:var(--text);text-decoration:none;font-weight:bold;letter-spacing:"
-        ".12em}.brand small{display:block;color:var(--muted);font-size:9px;"
-        "margin-top:5px}.brand-mark{background:var(--orange);color:#111;padding:"
-        "9px;font-weight:900}.topbar-status,.eyebrow,.panel-heading,footer{"
-        "font-size:11px;letter-spacing:.14em;color:var(--muted)}.status-light{"
-        "display:inline-block;width:7px;height:7px;border-radius:50%;"
-        "background:#80c98b;margin:0 5px}.page-shell{width:min(1440px,94vw);"
-        "margin:40px auto}.hero{padding:42px 3vw 30px;border-left:3px solid "
-        "var(--orange);margin-bottom:28px}.hero h1,.page-heading h1{font-size:"
-        "clamp(28px,5vw,56px);margin:14px 0;letter-spacing:.04em}.hero em,"
+        "rgba(255,255,255,.018) 1px,transparent 1px),linear-gradient(90deg,"
+        "#ffffff08 1px,transparent 1px);background-size:100% 4px,48px 48px;"
+        "font-size:16px;line-height:1.45}.page-shell{width:min(1440px,94vw);"
+        "margin:12px auto}.hero{padding:18px 2vw 14px;border-left:3px solid "
+        "var(--orange);margin-bottom:12px;position:relative;background:"
+        "linear-gradient(105deg,#151b21 0,rgba(21,27,33,.52) 48%,transparent 100%)}"
+        ".hero:after{content:'PILOT LINK / STABLE';position:absolute;top:15px;"
+        "right:2vw;padding:6px 9px;border:1px solid #684329;color:var(--orange);"
+        "background:#151b21;font-size:11px;letter-spacing:.1em}"
+        ".eyebrow,.panel-heading,footer{font-size:12px;letter-spacing:.12em;"
+        "color:var(--muted)}.hero h1,.page-heading h1{font-size:"
+        "clamp(30px,5vw,56px);margin:10px 0;letter-spacing:.04em}.hero em,"
         ".page-heading em{font-style:normal;color:var(--orange)}.lede,.page-heading"
-        " p:last-child{color:var(--muted);max-width:740px;line-height:1.6}"
+        " p:last-child{color:var(--muted);max-width:740px;font-size:15px;"
+        "line-height:1.45}"
         ".panel{background:var(--panel);border:1px solid var(--border);"
-        "padding:20px;margin:18px 0;position:relative}.panel:before{content:'';"
+        "padding:14px;margin:8px 0;position:relative}.panel:before{content:'';"
         "position:absolute;top:-1px;left:-1px;width:32px;height:3px;"
-        "background:var(--orange)}.panel-heading{display:flex;justify-content:"
+        "background:var(--orange)}.panel:after{content:'';position:absolute;top:-1px;"
+        "right:-1px;width:10px;height:10px;border-top:1px solid var(--orange);"
+        "border-right:1px solid var(--orange);pointer-events:none}"
+        ".panel-heading{display:flex;justify-content:"
         "space-between;gap:12px;border-bottom:1px solid var(--border);"
-        "padding-bottom:14px;margin-bottom:18px}.panel-code{color:var(--orange)}"
-        ".config-form,.placement-form{display:grid;gap:18px;max-width:700px}"
-        "label{display:grid;gap:8px;color:var(--text);font-size:13px}"
+        "padding-bottom:8px;margin-bottom:10px}.panel-code{color:var(--orange)}"
+        ".config-panel{padding:12px 16px;margin:8px 0}.config-form,.placement-form{"
+        "display:grid;gap:14px;max-width:700px}"
+        "label{display:grid;gap:7px;color:var(--text);font-size:15px}"
         "input,select{background:#0d1216;color:var(--text);border:1px solid "
-        "var(--border);padding:11px;font:inherit;min-width:0}input[type=range]{"
+        "var(--border);padding:9px;font:inherit;min-width:0}input[type=range]{"
         "accent-color:var(--orange);padding:0}.field-help{color:var(--muted);"
-        "font-size:12px;margin:-12px 0 0}.difficulty-readout{display:flex;"
+        "font-size:14px;margin:-9px 0 0}.difficulty-readout{display:flex;"
         "align-items:center;gap:10px}.difficulty-index{display:inline-grid;"
         "place-items:center;min-width:34px;height:30px;background:#282016;"
         "border:1px solid #684329;color:var(--orange);font-size:13px;"
@@ -766,18 +809,18 @@ bool render_stylesheet(StringBuffer *output)
         "background:var(--orange);border:2px solid #ffe0c9;transform:rotate(45deg);"
         "box-shadow:0 0 12px #f36b2180}.difficulty-scale{display:grid;"
         "grid-template-columns:repeat(5,1fr);gap:8px;color:var(--muted);"
-        "font-size:9px}.difficulty-scale span{padding:7px 4px;border-left:2px solid "
+        "font-size:11px}.difficulty-scale span{padding:6px 4px;border-left:2px solid "
         "var(--border);transition:color .15s,border-color .15s,background .15s}"
         ".difficulty-scale span.active{color:var(--orange);border-color:var(--orange);"
         "background:linear-gradient(90deg,#f36b2118,transparent);"
         "text-shadow:0 0 10px #f36b2150}.action-button{background:"
-        "var(--orange);color:#111;border:0;padding:14px 18px;font-family:inherit;"
-        "font-weight:700;font-size:12px;letter-spacing:.08em;text-align:left;"
+        "var(--orange);color:#111;border:0;padding:11px 15px;font-family:inherit;"
+        "font-weight:700;font-size:14px;letter-spacing:.08em;text-align:left;"
         "cursor:pointer;width:"
         "fit-content}.action-button span{font-size:18px;margin-left:18px}"
         ".action-button:hover{background:#ff8749}.notice{border-left:3px solid "
-        "var(--orange);background:#211b17;padding:13px 16px;line-height:1.5}"
-        ".page-heading{margin:30px 0}.page-heading h1{font-size:clamp(25px,4vw,42px)}"
+        "var(--orange);background:#211b17;padding:10px 14px;line-height:1.45}"
+        ".page-heading{margin:10px 0}.page-heading h1{font-size:clamp(28px,4vw,46px)}"
     )) {
         return false;
     }
@@ -786,9 +829,9 @@ bool render_stylesheet(StringBuffer *output)
         output,
         ".board-wrap{overflow-x:auto}.board{border-collapse:collapse;table-layout:"
         "fixed;margin:0 auto}.board th{width:34px;height:27px;color:var(--muted);"
-        "font-size:10px;font-weight:normal}.board td{width:34px;height:34px;"
+        "font-size:12px;font-weight:normal}.board td{width:34px;height:34px;"
         "border:1px solid var(--border);background:var(--grid);text-align:center;"
-        "padding:0}.board td span{display:block;line-height:32px}.friendly-ship{"
+        "padding:0;font-size:14px}.board td span{display:block;line-height:32px}.friendly-ship{"
         "background:#3a3128!important;color:var(--orange);font-weight:bold}"
         ".water{color:#53606b}.hit{background:#51271c!important;color:#ff7944;"
         "font-size:21px}.miss{color:#9ba8b1}.target{padding:0!important}"
@@ -800,24 +843,25 @@ bool render_stylesheet(StringBuffer *output)
         "repeat(2,minmax(130px,1fr));align-items:end}.placement-form label:first-child,"
         ".placement-form .action-button{grid-column:1/-1}.hud{display:grid;"
         "grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:1px;"
-        "background:var(--border);border:1px solid var(--border);margin:20px 0}"
-        ".hud>div{background:var(--panel);padding:12px;min-height:66px}.hud small,"
-        ".hud strong{display:block}.hud small{color:var(--muted);font-size:9px;"
-        "letter-spacing:.1em;margin-bottom:7px}.hud strong{font-size:13px}"
+        "background:var(--border);border:1px solid var(--border);margin:8px 0}"
+        ".hud>div{background:var(--panel);padding:8px;min-height:52px}.hud small,"
+        ".hud strong{display:block}.hud small{color:var(--muted);font-size:11px;"
+        "letter-spacing:.08em;margin-bottom:5px}.hud strong{font-size:15px}"
         ".shot-counter strong{font-size:22px;color:var(--orange)}.shells{display:"
         "flex;gap:3px;margin-top:8px}.shell{height:10px;width:4px;background:"
         "var(--border);display:inline-block;border-radius:2px 2px 0 0}.shell.spent{"
         "background:var(--orange)}.boards{display:grid;grid-template-columns:"
-        "repeat(2,minmax(0,1fr));gap:18px}.board-panel{min-width:0;padding:14px 8px}"
+        "repeat(2,minmax(0,1fr));gap:8px}.board-panel{min-width:0;padding:10px 6px}"
         ".board-panel .board th{width:clamp(22px,2.4vw,34px)}.board-panel .board td{"
         "width:clamp(22px,2.4vw,34px);height:clamp(22px,2.4vw,34px)}"
         ".board-panel .board td span,.target button{line-height:clamp(20px,2.4vw,32px)}"
         ".outcome{text-align:center}.outcome h2{color:var(--orange)}footer{"
-        "text-align:center;padding:30px;border-top:1px solid #222b33}"
+        "text-align:center;padding:14px;border-top:1px solid #222b33}"
         "@media(max-width:850px){.boards{grid-template-columns:1fr}.difficulty-scale{"
-        "grid-template-columns:repeat(2,1fr)}.topbar-status{font-size:9px}}"
-        "@media(max-width:520px){.page-shell{width:96vw;margin:22px auto}.panel{padding:"
-        "14px 8px}.topbar{padding:0 3vw}.placement-form{grid-template-columns:1fr}"
+        "grid-template-columns:repeat(2,1fr)}}"
+        "@media(max-width:520px){.page-shell{width:96vw;margin:12px auto}.panel{padding:"
+        "14px 8px}.config-panel{padding:10px}.hero:after{display:none}"
+        ".placement-form{grid-template-columns:1fr}"
         ".placement-form label,.placement-form .action-button{grid-column:1}"
         ".board th{width:27px}.board td{width:27px;height:28px}}"
     )) {
@@ -826,12 +870,13 @@ bool render_stylesheet(StringBuffer *output)
 
     if (!string_buffer_append(
         output,
-        ".page-shell{margin:18px auto}.page-heading{margin:14px 0}.page-heading p:last-child{"
-        "margin:8px 0}.panel{padding:14px;margin:12px 0}.panel-heading{padding-bottom:9px;"
+        ".page-shell{margin:12px auto}.page-heading{margin:10px 0}.page-heading p:last-child{"
+        "margin:8px 0}.panel{padding:14px;margin:12px 0}.config-panel{padding:12px 16px;"
+        "margin:8px 0}.panel-heading{padding-bottom:9px;"
         "margin-bottom:10px}.boards{gap:10px}.board-panel{padding:10px 6px}"
         ".placement-layout{display:grid;grid-template-columns:minmax(360px,1.05fr) "
         "minmax(330px,.95fr);align-items:start;gap:10px}.placement-layout>.panel{margin:0}"
-        ".hud{margin:12px 0}.hud>div{padding:9px;min-height:56px}"
+        ".hud{margin:8px 0}.hud>div{padding:7px;min-height:50px}"
         ".placement-board td{width:clamp(25px,3vw,34px);height:clamp(25px,3vw,34px)}"
         ".placement-cell{display:block;width:100%;height:100%;padding:0;border:0;"
         "background:transparent;color:#56636d;font:inherit;cursor:pointer}"
@@ -879,7 +924,10 @@ bool render_stylesheet(StringBuffer *output)
         output,
         ".placement-form .action-button{"
         "padding:10px 13px}.shot-legend{display:flex;gap:13px;flex-wrap:wrap;"
-        "padding:0 6px 8px;color:var(--muted);font-size:9px;letter-spacing:.08em}"
+        "padding:0 6px 8px;color:var(--muted);font-size:11px;letter-spacing:.08em}"
+        ".action-status[data-state=pending]{border-left-color:#8bd5ee;color:#c4eff8}"
+        ".action-status[data-state=error]{border-left-color:#ff604a;color:#ffd1c8}"
+        ".page-shell[aria-busy=true]{cursor:progress}"
         ".shot-legend span{display:flex;align-items:center;gap:5px}"
         ".shot-legend i{font-style:normal;font-weight:bold;font-size:12px}"
         ".legend-hit{color:#ff8651}.legend-miss{color:#8bd5ee}"
@@ -895,7 +943,7 @@ bool render_stylesheet(StringBuffer *output)
         ".board-panel .board td{transition:background-color .15s ease,box-shadow .15s ease}"
         "@media(max-width:850px){.boards,.placement-layout{grid-template-columns:1fr}}"
         "@media(max-width:520px){.page-shell{margin:12px auto}.panel{padding:10px 7px}"
-        ".topbar{height:60px}.board-panel .board th{width:clamp(23px,7vw,32px)}"
+        ".config-panel{padding:10px}.board-panel .board th{width:clamp(23px,7vw,32px)}"
         ".board-panel .board td{width:clamp(23px,7vw,32px);height:clamp(23px,7vw,32px)}"
         ".fleet-ship-card{min-width:calc(50% - 4px);flex:1}.heading-controls{"
         "grid-column:1/-1}.placement-form .action-button{grid-column:1/-1}}"

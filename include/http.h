@@ -12,6 +12,7 @@ typedef struct {
     char path[256];
     char body[HTTP_MAX_BODY_BYTES + 1];
     size_t body_length;
+    bool is_async;
 } HttpRequest;
 
 typedef enum {

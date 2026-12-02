@@ -77,6 +77,7 @@ HttpParseResult http_parse_request(
         return HTTP_PARSE_BAD_REQUEST;
     }
     *required_length = 0;
+    request->is_async = false;
 
     const char *header_end = find_header_terminator(data, data_length);
     if (header_end == NULL) {
@@ -143,6 +144,7 @@ HttpParseResult http_parse_request(
 
     size_t content_length = 0;
     bool has_content_length = false;
+    bool has_requested_with = false;
     const char *header_line = request_line_end + 2;
     while (header_line < header_end) {
         const char *line_end = NULL;
@@ -184,6 +186,24 @@ HttpParseResult http_parse_request(
                 return HTTP_PARSE_BAD_REQUEST;
             }
             has_content_length = true;
+        } else if (header_name_equals(
+                       header_line,
+                       (size_t)(colon - header_line),
+                       "X-Requested-With"
+                   )) {
+            static const char async_header_value[] = "Battleship-Async";
+            if (has_requested_with) {
+                return HTTP_PARSE_BAD_REQUEST;
+            }
+            has_requested_with = true;
+            request->is_async =
+                (size_t)(value_end - value_start) ==
+                    sizeof(async_header_value) - 1 &&
+                memcmp(
+                    value_start,
+                    async_header_value,
+                    sizeof(async_header_value) - 1
+                ) == 0;
         } else if (header_name_equals(
                        header_line,
                        (size_t)(colon - header_line),
@@ -499,7 +519,9 @@ static bool handle_start(
             response
         );
     }
-    return send_redirect(response, "/place");
+    return request->is_async
+        ? send_placement_page(game, NULL, 200, "OK", response)
+        : send_redirect(response, "/place");
 }
 
 static bool handle_place(
@@ -545,6 +567,11 @@ static bool handle_place(
         );
     }
 
+    if (request->is_async) {
+        return game->phase == GAME_PHASE_COMBAT
+            ? send_combat_page(game, NULL, 200, "OK", response)
+            : send_placement_page(game, NULL, 200, "OK", response);
+    }
     return send_redirect(
         response,
         game->phase == GAME_PHASE_COMBAT ? "/game" : "/place"
@@ -583,7 +610,9 @@ static bool handle_fire(
             game, message, 400, "Bad Request", response
         );
     }
-    return send_redirect(response, "/game");
+    return request->is_async
+        ? send_combat_page(game, NULL, 200, "OK", response)
+        : send_redirect(response, "/game");
 }
 
 static bool method_is(const HttpRequest *request, const char *method)
@@ -703,7 +732,9 @@ bool http_handle_request(
             return method_not_allowed(response);
         }
         game_initialize(game);
-        return send_redirect(response, "/");
+        return request->is_async
+            ? send_deployment_page(game, NULL, 200, "OK", response)
+            : send_redirect(response, "/");
     }
 
     return send_text_response(

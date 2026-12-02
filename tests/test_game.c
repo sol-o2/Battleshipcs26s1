@@ -587,6 +587,7 @@ static void test_http_parser_handles_partial_requests_and_forms(void)
         "POST /start HTTP/1.1\r\n"
         "Host: 127.0.0.1\r\n"
         "Content-Type: application/x-www-form-urlencoded\r\n"
+        "X-Requested-With: Battleship-Async\r\n"
         "Content-Length: 21\r\n\r\n"
         "seed=123&difficulty=5";
     HttpRequest request;
@@ -606,6 +607,7 @@ static void test_http_parser_handles_partial_requests_and_forms(void)
            ) == HTTP_PARSE_COMPLETE);
     assert(strcmp(request.method, "POST") == 0);
     assert(strcmp(request.path, "/start") == 0);
+    assert(request.is_async);
 
     char field[32];
     assert(http_get_form_value(&request, "seed", field, sizeof(field)));
@@ -622,6 +624,7 @@ static void test_http_parser_handles_partial_requests_and_forms(void)
                &request,
                &required_length
            ) == HTTP_PARSE_COMPLETE);
+    assert(!request.is_async);
     assert(http_get_form_value(&request, "name", field, sizeof(field)));
     assert(strcmp(field, "Fleet 1") == 0);
 }
@@ -649,6 +652,18 @@ static void test_http_rejects_malformed_and_oversized_requests(void)
            ) == HTTP_PARSE_COMPLETE);
     char field[32];
     assert(!http_get_form_value(&request, "name", field, sizeof(field)));
+
+    const char duplicate_async_header[] =
+        "GET / HTTP/1.1\r\n"
+        "X-Requested-With: Battleship-Async\r\n"
+        "x-requested-with: Battleship-Async\r\n"
+        "Content-Length: 0\r\n\r\n";
+    assert(http_parse_request(
+               duplicate_async_header,
+               sizeof(duplicate_async_header) - 1,
+               &request,
+               &required_length
+           ) == HTTP_PARSE_BAD_REQUEST);
 }
 
 static void test_enemy_untouched_positions_are_not_rendered(void)
@@ -683,6 +698,8 @@ static void test_enemy_untouched_positions_are_not_rendered(void)
     assert(render_combat_page(&second, NULL, &second_page));
     assert(first_page.length == second_page.length);
     assert(memcmp(first_page.data, second_page.data, first_page.length) == 0);
+    assert(strstr(first_page.data, "class=\"topbar\"") == NULL);
+    assert(strstr(first_page.data, "FRONTIER COMBAT OPERATIONS") != NULL);
     string_buffer_destroy(&first_page);
     string_buffer_destroy(&second_page);
 }
@@ -700,6 +717,9 @@ static void test_render_escapes_dynamic_notices(void)
     ));
     assert(strstr(page.data, "&lt;script&gt;") != NULL);
     assert(strstr(page.data, "<script>") == NULL);
+    assert(strstr(page.data, "class=\"topbar\"") == NULL);
+    assert(strstr(page.data, "FRONTIER OPS / PILOT LINK") != NULL);
+    assert(strstr(page.data, "FRONTIER DEFENSE GRID // PILOT SIMULATION") != NULL);
     assert(strstr(page.data, "src=\"/app.js\"") != NULL);
     assert(strstr(page.data, "HOLD THE <em>LINE</em>") != NULL);
     assert(strstr(page.data, "data-difficulty-step=\"5\"") != NULL);
@@ -721,10 +741,84 @@ static void set_post_form(
     memcpy(request->body, body, request->body_length + 1);
 }
 
+static void set_async_post_form(
+    HttpRequest *request,
+    const char *path,
+    const char *body
+)
+{
+    set_post_form(request, path, body);
+    request->is_async = true;
+}
+
 static void reset_response(StringBuffer *response)
 {
     string_buffer_destroy(response);
     string_buffer_initialize(response);
+}
+
+static void test_async_posts_update_pages_without_redirects(void)
+{
+    GameState game;
+    HttpRequest request = {0};
+    StringBuffer response;
+    game_initialize(&game);
+    string_buffer_initialize(&response);
+
+    set_async_post_form(&request, "/start", "seed=24680&difficulty=3");
+    assert(http_handle_request(&game, &request, &response));
+    assert(strstr(response.data, "HTTP/1.1 200 OK") != NULL);
+    assert(strstr(response.data, "Location:") == NULL);
+    assert(strstr(response.data, "placement-layout") != NULL);
+    assert(strstr(response.data, "data-page-path=\"/place\"") != NULL);
+
+    for (uint8_t ship_id = 1; ship_id <= SHIP_COUNT; ++ship_id) {
+        char form[96];
+        (void)snprintf(
+            form,
+            sizeof(form),
+            "ship_id=%u&row=%u&column=0&direction=3",
+            (unsigned int)ship_id,
+            (unsigned int)(ship_id - 1)
+        );
+        reset_response(&response);
+        set_async_post_form(&request, "/place", form);
+        assert(http_handle_request(&game, &request, &response));
+        assert(strstr(response.data, "HTTP/1.1 200 OK") != NULL);
+        assert(strstr(response.data, "Location:") == NULL);
+    }
+    assert(game.phase == GAME_PHASE_COMBAT);
+    assert(strstr(response.data, "FRONTIER COMBAT OPERATIONS") != NULL);
+    assert(strstr(response.data, "data-timer-active=\"true\"") != NULL);
+    assert(strstr(response.data, "data-page-path=\"/game\"") != NULL);
+    assert(strstr(response.data, "http-equiv=\"refresh\"") == NULL);
+
+    reset_response(&response);
+    set_async_post_form(&request, "/fire", "row=0&column=0");
+    assert(http_handle_request(&game, &request, &response));
+    assert(strstr(response.data, "HTTP/1.1 200 OK") != NULL);
+    assert(strstr(response.data, "Location:") == NULL);
+    assert(game.player_shots_fired == 1);
+    assert(game.computer_shots_fired == 1);
+
+    reset_response(&response);
+    assert(http_handle_request(&game, &request, &response));
+    assert(strstr(response.data, "HTTP/1.1 400 Bad Request") != NULL);
+    assert(strstr(response.data, "already been targeted") != NULL);
+    assert(strstr(response.data, "Location:") == NULL);
+    assert(game.player_shots_fired == 1);
+    assert(game.computer_shots_fired == 1);
+
+    reset_response(&response);
+    set_async_post_form(&request, "/restart", "");
+    assert(http_handle_request(&game, &request, &response));
+    assert(strstr(response.data, "HTTP/1.1 200 OK") != NULL);
+    assert(strstr(response.data, "Location:") == NULL);
+    assert(strstr(response.data, "FRONTIER OPS / PILOT LINK") != NULL);
+    assert(strstr(response.data, "data-page-path=\"/\"") != NULL);
+    assert(game.phase == GAME_PHASE_DEPLOYMENT);
+
+    string_buffer_destroy(&response);
 }
 
 static void test_http_routes_validate_actions_and_use_prg(void)
@@ -751,7 +845,11 @@ static void test_http_routes_validate_actions_and_use_prg(void)
     assert(strstr(response.data, "HTTP/1.1 200 OK") != NULL);
     assert(strstr(response.data, "text/css") != NULL);
     assert(strstr(response.data, ".shot-hit") != NULL);
-    assert(strstr(response.data, ".page-shell{margin:18px auto}") != NULL);
+    assert(strstr(response.data, ".page-shell{margin:12px auto}") != NULL);
+    assert(strstr(response.data, ".topbar") == NULL);
+    assert(strstr(response.data, ".panel:after{") != NULL);
+    assert(strstr(response.data, ".hud strong{font-size:15px}") != NULL);
+    assert(strstr(response.data, ".shot-legend{") != NULL);
     assert(strstr(response.data, ".difficulty-scale span.active") != NULL);
     reset_response(&response);
 
@@ -785,6 +883,11 @@ static void test_http_routes_validate_actions_and_use_prg(void)
     assert(strstr(response.data, "difficultyNames") != NULL);
     assert(strstr(response.data, "data-difficulty-step") != NULL);
     assert(strstr(response.data, "--range-progress") != NULL);
+    assert(strstr(response.data, "fetch(form.action") != NULL);
+    assert(strstr(response.data, "Battleship-Async") != NULL);
+    assert(strstr(response.data, "DOMParser") != NULL);
+    assert(strstr(response.data, "history.replaceState") != NULL);
+    assert(strstr(response.data, "gameStartedAt") != NULL);
     reset_response(&response);
 
     set_post_form(&request, "/place", "ship_id=1&row=9&column=8&direction=3");
@@ -815,7 +918,9 @@ static void test_http_routes_validate_actions_and_use_prg(void)
     assert(http_handle_request(&game, &request, &response));
     assert(strstr(response.data, "HTTP/1.1 200 OK") != NULL);
     assert(strstr(response.data, "action=\"/fire\"") != NULL);
-    assert(strstr(response.data, "http-equiv=\"refresh\"") != NULL);
+    assert(strstr(response.data, "src=\"/app.js\"") != NULL);
+    assert(strstr(response.data, "data-game-started-at=") != NULL);
+    assert(strstr(response.data, "http-equiv=\"refresh\"") == NULL);
     reset_response(&response);
 
     set_post_form(&request, "/fire", "row=0&column=0");
@@ -863,6 +968,7 @@ int main(void)
     test_http_rejects_malformed_and_oversized_requests();
     test_enemy_untouched_positions_are_not_rendered();
     test_render_escapes_dynamic_notices();
+    test_async_posts_update_pages_without_redirects();
     test_http_routes_validate_actions_and_use_prg();
 
     puts("All Battleship core, AI, HTTP, and rendering tests passed.");
