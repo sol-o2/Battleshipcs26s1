@@ -632,6 +632,27 @@ bool http_handle_request(
         string_buffer_destroy(&css);
         return sent;
     }
+    if (strcmp(request->path, "/app.js") == 0) {
+        if (!method_is(request, "GET")) {
+            return method_not_allowed(response);
+        }
+        StringBuffer script;
+        string_buffer_initialize(&script);
+        if (!render_interaction_script(&script)) {
+            string_buffer_destroy(&script);
+            return false;
+        }
+        const bool sent = append_http_response(
+            response,
+            200,
+            "OK",
+            "text/javascript; charset=utf-8",
+            NULL,
+            &script
+        );
+        string_buffer_destroy(&script);
+        return sent;
+    }
 
     if (strcmp(request->path, "/") == 0) {
         return method_is(request, "GET")
