@@ -349,16 +349,16 @@ bool render_deployment_page(
         ? DIFFICULTY_TRAINING_SIM
         : game->difficulty;
     APPEND(append_document_start(
-        output, "Battleship // Deployment", false, false
+        output, "Battleship // Deployment", false, true
     ));
     APPEND(string_buffer_append(
         output,
-        "<section class=\"hero\"><p class=\"eyebrow\">FLEET COMMAND / "
-        "DEPLOYMENT CONTROL</p><h1>TACTICAL <em>ENGAGEMENT</em></h1>"
+        "<section class=\"hero\"><p class=\"eyebrow\">PILOT LINK / "
+        "FLEET COMMAND</p><h1>HOLD THE <em>LINE</em></h1>"
         "<p class=\"lede\">Configure your defense simulation and prepare "
         "to deploy the fleet.</p></section><section class=\"panel config-panel\">"
-        "<div class=\"panel-heading\"><span>01 / MISSION PARAMETERS</span>"
-        "<span class=\"panel-code\">SYS-READY</span></div>"
+        "<div class=\"panel-heading\"><span>01 / MISSION CONFIGURATION</span>"
+        "<span class=\"panel-code\">LINK // READY</span></div>"
     ));
     APPEND(append_notice(output, notice, NULL));
     APPEND(string_buffer_append(
@@ -368,23 +368,32 @@ bool render_deployment_page(
         "max=\"4294967295\" value=\"0\" required></label>"
         "<p class=\"field-help\">Seed 0 selects a seed from system time. "
         "Any other unsigned integer is used directly.</p>"
-        "<label>Threat profile <span class=\"selected-difficulty\">"
+        "<label class=\"difficulty-field\">Threat profile "
+        "<span class=\"difficulty-readout\"><span class=\"difficulty-index\">"
+    ));
+    APPEND(string_buffer_append_format(output, "%d", (int)difficulty));
+    APPEND(string_buffer_append(
+        output,
+        "</span><output class=\"selected-difficulty\" data-difficulty-name>"
     ));
     APPEND(string_buffer_append_html_escaped(
         output, difficulty_name(difficulty)
     ));
     APPEND(string_buffer_append(
         output,
-        "</span><input type=\"range\" name=\"difficulty\" min=\"1\" max=\"5\" "
+        "</output></span><input type=\"range\" id=\"difficulty-select\" "
+        "name=\"difficulty\" min=\"1\" max=\"5\" "
         "value=\""
     ));
     APPEND(string_buffer_append_format(output, "%d", (int)difficulty));
     APPEND(string_buffer_append(
         output,
-        "\" required></label><div class=\"difficulty-scale\">"
-        "<span>1 / TRAINING SIM</span><span>2 / CERTIFIED GRUNT</span>"
-        "<span>3 / PILOT</span><span>4 / PREDATOR</span>"
-        "<span>5 / TITAN PROTOCOL</span></div>"
+        "\" class=\"difficulty-slider\" required></label><div class=\"difficulty-scale\">"
+        "<span data-difficulty-step=\"1\">01 / TRAINING SIM</span>"
+        "<span data-difficulty-step=\"2\">02 / CERTIFIED GRUNT</span>"
+        "<span data-difficulty-step=\"3\">03 / PILOT</span>"
+        "<span data-difficulty-step=\"4\">04 / PREDATOR</span>"
+        "<span data-difficulty-step=\"5\">05 / TITAN PROTOCOL</span></div>"
         "<button class=\"action-button\" type=\"submit\">INITIALIZE "
         "DEPLOYMENT <span>&gt;</span></button></form></section>"
     ));
@@ -615,7 +624,20 @@ bool render_interaction_script(StringBuffer *output)
 
     APPEND(string_buffer_append(
         output,
-        "(()=>{const form=document.querySelector('#placement-form');"
+        "(()=>{const difficultyInput=document.querySelector('#difficulty-select');"
+        "const difficultyOutput=document.querySelector('[data-difficulty-name]');"
+        "const difficultyNames=['Training Sim','Certified Grunt','Pilot','Predator',"
+        "'Titan Protocol'];function updateDifficulty(){if(!difficultyInput)return;"
+        "const level=Number(difficultyInput.value);"
+        "difficultyInput.style.setProperty('--range-progress',`${(level-1)*25}%`);"
+        "if(difficultyOutput)difficultyOutput.textContent=difficultyNames[level-1];"
+        "document.querySelectorAll('[data-difficulty-step]').forEach(step=>{"
+        "const active=Number(step.dataset.difficultyStep)===level;"
+        "step.classList.toggle('active',active);"
+        "step.setAttribute('aria-current',active?'step':'false')})}"
+        "if(difficultyInput){document.documentElement.classList.add('js-enabled');"
+        "difficultyInput.addEventListener('input',updateDifficulty);updateDifficulty()}"
+        "const form=document.querySelector('#placement-form');"
         "const board=document.querySelector('[data-placement-board]');"
         "if(!form||!board)return;const shipSelect=form.elements.ship_id;"
         "const rowSelect=form.elements.row;const columnSelect=form.elements.column;"
@@ -728,9 +750,27 @@ bool render_stylesheet(StringBuffer *output)
         "input,select{background:#0d1216;color:var(--text);border:1px solid "
         "var(--border);padding:11px;font:inherit;min-width:0}input[type=range]{"
         "accent-color:var(--orange);padding:0}.field-help{color:var(--muted);"
-        "font-size:12px;margin:-12px 0 0}.selected-difficulty{color:var(--orange)}"
-        ".difficulty-scale{display:grid;grid-template-columns:repeat(5,1fr);"
-        "gap:8px;color:var(--muted);font-size:9px}.action-button{background:"
+        "font-size:12px;margin:-12px 0 0}.difficulty-readout{display:flex;"
+        "align-items:center;gap:10px}.difficulty-index{display:inline-grid;"
+        "place-items:center;min-width:34px;height:30px;background:#282016;"
+        "border:1px solid #684329;color:var(--orange);font-size:13px;"
+        "font-weight:bold;letter-spacing:.1em}.selected-difficulty{color:"
+        "var(--orange);font-size:16px;letter-spacing:.08em;text-transform:uppercase}"
+        "input[type=range].difficulty-slider{appearance:none;height:8px;"
+        "border:0;padding:0;background:linear-gradient(90deg,var(--orange) "
+        "var(--range-progress,0%),#303941 var(--range-progress,0%));cursor:pointer}"
+        ".difficulty-slider::-webkit-slider-thumb{appearance:none;width:18px;"
+        "height:18px;background:var(--orange);border:2px solid #ffe0c9;"
+        "transform:rotate(45deg);box-shadow:0 0 12px #f36b2180}"
+        ".difficulty-slider::-moz-range-thumb{width:14px;height:14px;"
+        "background:var(--orange);border:2px solid #ffe0c9;transform:rotate(45deg);"
+        "box-shadow:0 0 12px #f36b2180}.difficulty-scale{display:grid;"
+        "grid-template-columns:repeat(5,1fr);gap:8px;color:var(--muted);"
+        "font-size:9px}.difficulty-scale span{padding:7px 4px;border-left:2px solid "
+        "var(--border);transition:color .15s,border-color .15s,background .15s}"
+        ".difficulty-scale span.active{color:var(--orange);border-color:var(--orange);"
+        "background:linear-gradient(90deg,#f36b2118,transparent);"
+        "text-shadow:0 0 10px #f36b2150}.action-button{background:"
         "var(--orange);color:#111;border:0;padding:14px 18px;font-family:inherit;"
         "font-weight:700;font-size:12px;letter-spacing:.08em;text-align:left;"
         "cursor:pointer;width:"

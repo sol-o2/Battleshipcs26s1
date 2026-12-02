@@ -700,6 +700,10 @@ static void test_render_escapes_dynamic_notices(void)
     ));
     assert(strstr(page.data, "&lt;script&gt;") != NULL);
     assert(strstr(page.data, "<script>") == NULL);
+    assert(strstr(page.data, "src=\"/app.js\"") != NULL);
+    assert(strstr(page.data, "HOLD THE <em>LINE</em>") != NULL);
+    assert(strstr(page.data, "data-difficulty-step=\"5\"") != NULL);
+    assert(strstr(page.data, "data-difficulty-name>Training Sim") != NULL);
     string_buffer_destroy(&page);
 }
 
@@ -737,7 +741,8 @@ static void test_http_routes_validate_actions_and_use_prg(void)
     assert(strstr(response.data, "HTTP/1.1 200 OK") != NULL);
     assert(strstr(response.data, "action=\"/start\"") != NULL);
     assert(strstr(response.data, "href=\"/style.css\"") != NULL);
-    assert(strstr(response.data, "<script") == NULL);
+    assert(strstr(response.data, "src=\"/app.js\"") != NULL);
+    assert(strstr(response.data, "id=\"difficulty-select\"") != NULL);
     reset_response(&response);
 
     (void)snprintf(request.method, sizeof(request.method), "GET");
@@ -747,6 +752,7 @@ static void test_http_routes_validate_actions_and_use_prg(void)
     assert(strstr(response.data, "text/css") != NULL);
     assert(strstr(response.data, ".shot-hit") != NULL);
     assert(strstr(response.data, ".page-shell{margin:18px auto}") != NULL);
+    assert(strstr(response.data, ".difficulty-scale span.active") != NULL);
     reset_response(&response);
 
     set_post_form(&request, "/start", "seed=24680&difficulty=3");
@@ -776,6 +782,9 @@ static void test_http_routes_validate_actions_and_use_prg(void)
     assert(strstr(response.data, "arrowleft") != NULL);
     assert(strstr(response.data, "arrowright") != NULL);
     assert(strstr(response.data, "requestSubmit") != NULL);
+    assert(strstr(response.data, "difficultyNames") != NULL);
+    assert(strstr(response.data, "data-difficulty-step") != NULL);
+    assert(strstr(response.data, "--range-progress") != NULL);
     reset_response(&response);
 
     set_post_form(&request, "/place", "ship_id=1&row=9&column=8&direction=3");
