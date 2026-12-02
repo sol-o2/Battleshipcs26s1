@@ -1,39 +1,60 @@
 # Battleship
 
-This repository is being developed in C11 as a local, browser-based Battleship
-game. The code is organized by the project instructions; this phase establishes
-the shared game types and board placement engine. AI, HTTP, rendering, and
-combat behavior are not implemented yet.
+Battleship is a single-player C11 game served from a local Windows HTTP server.
+The browser interface uses server-generated HTML and embedded CSS; it does not
+use JavaScript, external assets, or a browser-side framework.
 
-## Build on Windows
+## Build and run on Windows
 
-Install MinGW-w64 GCC and run:
+Install MinGW-w64 GCC and ensure `gcc` is available on `PATH`. Open Command
+Prompt in this repository and run:
 
 ```bat
 build.bat
+battleship.exe
 ```
 
-The script compiles the required application source list and links Winsock2.
-The server modules are currently scaffolding only, so the executable initializes
-the core game state and exits.
+Keep the command window open, then visit <http://127.0.0.1:8080>. The server
+listens on the loopback interface only. Press Ctrl+C in the command window to
+stop it. If port 8080 is already in use, stop the other local service before
+starting Battleship.
 
-## Run board tests on Windows
+Run the independent logic, AI, HTTP parsing/routing, and rendering tests with:
 
 ```bat
 build_tests.bat
 ```
 
-The tests cover board initialization, coordinate validation, ship lengths,
-four-direction placement, edge placement, and invalid/overlapping placement
-without board mutation. The test binary does not use or start the HTTP server.
+## Game flow
 
-## Current board API
+1. Choose a seed (`0` selects one from system time) and difficulty, then start.
+2. Deploy each ship through the placement form. Coordinates are numbered
+   1 through 10 in the interface; ships may touch but cannot overlap.
+3. Select an unshot hostile-grid cell to fire. The computer responds once.
+4. Restart from the result screen to configure another game.
 
-`Board` contains a 10-by-10 array of `Cell` values. Each cell tracks a ship ID,
-one-based section index, and hit/miss/untouched status. `board_can_place_ship`
-validates a complete placement without changing state; `board_place_ship`
-performs the write only after validation succeeds. Ships may touch, but may not
-overlap or be placed more than once on one board.
+The combat page refreshes about once per second with an HTML meta refresh so the
+elapsed time can update without JavaScript. This reloads the whole page and
+therefore may cause visible refreshes and additional local HTTP requests.
 
-`GameState` owns separate player and computer boards and ship arrays, so game
-state is not kept in temporary board-initialization locals.
+## Module map
+
+- `include/battleship.h`: shared constants, enums, cells, boards, ships, and
+  per-game state.
+- `board.c`: board setup, coordinate and placement validation, shots, and
+  sinking/remaining-fleet helpers.
+- `game.c`: seeded game startup, bounded computer fleet placement, player
+  deployment, turns, combat, and game results.
+- `ai.c`: five target-selection levels using only shot observations and
+  confirmed sunk-ship information.
+- `http.c` / `server.c`: bounded HTTP request parsing, form decoding, routing,
+  Winsock2 listener, and responses.
+- `render.c`: deployment, placement, combat, and CSS responses.
+- `util.c`: dynamic response buffers, HTML escaping, URL decoding, and numeric
+  input validation.
+- `tests/test_game.c`: server-independent tests for board/game logic, AI,
+  request parsing/routing, and hidden enemy-board rendering.
+
+The HTTP server is intended for local play and is not production-ready. Games
+remain in memory and only one game is active at a time; multiplayer and
+persistent storage are not implemented.

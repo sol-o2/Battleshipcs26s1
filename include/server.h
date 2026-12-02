@@ -3,4 +3,6 @@
 
 #include "battleship.h"
 
+int server_run(GameState *game);
+
 #endif

@@ -1,12 +1,9 @@
 #include "game.h"
-
-#include <stdio.h>
+#include "server.h"
 
 int main(void)
 {
     GameState game;
     game_initialize(&game);
-
-    puts("Battleship core initialized. HTTP server is not implemented yet.");
-    return 0;
+    return server_run(&game);
 }

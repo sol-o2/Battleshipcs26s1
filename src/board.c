@@ -3,6 +3,13 @@
 #include <string.h>
 
 static const uint8_t ship_lengths[SHIP_COUNT] = {5, 4, 3, 3, 2};
+static const char *const ship_names[SHIP_COUNT] = {
+    "Aircraft Carrier",
+    "Battleship",
+    "Cruiser",
+    "Submarine",
+    "Destroyer"
+};
 
 void board_initialize(Board *board)
 {
@@ -24,6 +31,15 @@ uint8_t board_get_ship_length(uint8_t ship_id)
     }
 
     return ship_lengths[ship_id - SHIP_AIRCRAFT_CARRIER];
+}
+
+const char *board_get_ship_name(uint8_t ship_id)
+{
+    if (ship_id < SHIP_AIRCRAFT_CARRIER || ship_id > SHIP_DESTROYER) {
+        return "Unknown ship";
+    }
+
+    return ship_names[ship_id - SHIP_AIRCRAFT_CARRIER];
 }
 
 static bool is_valid_direction(ShipDirection direction)
@@ -138,4 +154,90 @@ BoardResult board_place_ship(
     }
 
     return BOARD_RESULT_OK;
+}
+
+BoardResult board_register_shot(
+    Board *board,
+    Ship ships[SHIP_COUNT],
+    int row,
+    int column,
+    CellStatus *shot_status,
+    Ship **sunk_ship
+)
+{
+    if (board == NULL || ships == NULL || shot_status == NULL) {
+        return BOARD_RESULT_INVALID_ARGUMENT;
+    }
+    if (!board_is_coordinate_valid(row, column)) {
+        return BOARD_RESULT_OUT_OF_BOUNDS;
+    }
+
+    Cell *cell = &board->cells[row][column];
+    if (cell->status != CELL_UNTOUCHED) {
+        return BOARD_RESULT_ALREADY_TARGETED;
+    }
+
+    if (sunk_ship != NULL) {
+        *sunk_ship = NULL;
+    }
+    if (cell->ship_id == 0) {
+        cell->status = CELL_MISS;
+        *shot_status = CELL_MISS;
+        return BOARD_RESULT_OK;
+    }
+
+    if (cell->ship_id > SHIP_COUNT || cell->section_index == 0) {
+        return BOARD_RESULT_INVALID_BOARD_STATE;
+    }
+
+    Ship *ship = &ships[cell->ship_id - 1];
+    if (ship->id != cell->ship_id ||
+        cell->section_index > ship->length ||
+        ship->sections_hit >= ship->length ||
+        ship->sunk) {
+        return BOARD_RESULT_INVALID_BOARD_STATE;
+    }
+
+    cell->status = CELL_HIT;
+    ++ship->sections_hit;
+    *shot_status = CELL_HIT;
+    if (ship->sections_hit == ship->length) {
+        ship->sunk = true;
+        if (sunk_ship != NULL) {
+            *sunk_ship = ship;
+        }
+    }
+
+    return BOARD_RESULT_OK;
+}
+
+bool board_are_all_ships_sunk(const Ship ships[SHIP_COUNT])
+{
+    if (ships == NULL) {
+        return false;
+    }
+
+    for (size_t index = 0; index < SHIP_COUNT; ++index) {
+        if (!ships[index].sunk) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+unsigned int board_count_remaining_ships(const Ship ships[SHIP_COUNT])
+{
+    if (ships == NULL) {
+        return 0;
+    }
+
+    unsigned int remaining = 0;
+    for (size_t index = 0; index < SHIP_COUNT; ++index) {
+        if (!ships[index].sunk) {
+            ++remaining;
+        }
+    }
+
+    return remaining;
 }

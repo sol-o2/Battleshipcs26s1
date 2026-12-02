@@ -11,6 +11,7 @@
 #define BOARD_SIZE BOARD_ROWS
 #define SHIP_COUNT 5
 #define TOTAL_SHIP_SECTIONS 17
+#define GAME_MESSAGE_CAPACITY 256
 
 typedef enum {
     CELL_UNTOUCHED = 0,
@@ -81,6 +82,8 @@ typedef struct {
     Board computer_board;
     Ship player_ships[SHIP_COUNT];
     Ship computer_ships[SHIP_COUNT];
+    bool ai_known_sunk_ships[SHIP_COUNT];
+    bool ai_known_sunk_cells[BOARD_ROWS][BOARD_COLUMNS];
     Difficulty difficulty;
     unsigned int actual_seed;
     unsigned int player_shots_fired;
@@ -89,6 +92,7 @@ typedef struct {
     GamePhase phase;
     GameResult result;
     GameTurn current_turn;
+    char last_message[GAME_MESSAGE_CAPACITY];
 } GameState;
 
 #endif
