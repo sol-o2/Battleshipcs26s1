@@ -1,8 +1,9 @@
 # Battleship
 
 Battleship is a single-player C11 game served from a local Windows HTTP server.
-The browser interface uses server-generated HTML and embedded CSS; it does not
-use JavaScript, external assets, or a browser-side framework.
+The browser interface, CSS, and placement interaction script are all generated
+by C. No separate HTML, CSS, or JavaScript source files or external assets are
+required.
 
 ## Build and run on Windows
 
@@ -28,14 +29,19 @@ build_tests.bat
 ## Game flow
 
 1. Choose a seed (`0` selects one from system time) and difficulty, then start.
-2. Deploy each ship through the placement form. Coordinates are numbered
-   1 through 10 in the interface; ships may touch but cannot overlap.
+2. Deploy each ship by dragging a fleet card onto a board cell or selecting a
+   ship and clicking a cell. Use arrow keys or W/A/S/D to set its heading.
+   The standard coordinate form remains available as a fallback. Ships may
+   touch but cannot overlap.
 3. Select an unshot hostile-grid cell to fire. The computer responds once.
 4. Restart from the result screen to configure another game.
 
+Placement interactions are generated in C and served from `/app.js`; this route
+is not backed by a separately maintained JavaScript file. Shot markers use
+distinct impact and splash styles for each fleet's incoming and outgoing shots.
 The combat page refreshes about once per second with an HTML meta refresh so the
-elapsed time can update without JavaScript. This reloads the whole page and
-therefore may cause visible refreshes and additional local HTTP requests.
+elapsed time can update. This reloads the whole page and therefore may cause
+visible refreshes and additional local HTTP requests.
 
 ## Module map
 

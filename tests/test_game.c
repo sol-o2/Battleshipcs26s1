@@ -376,6 +376,17 @@ static void test_game_shots_are_validated_and_turns_advance(void)
     assert(game.player_shots_fired == 1);
     assert(game.computer_shots_fired == 1);
     const unsigned int computer_shots = game.computer_shots_fired;
+
+    StringBuffer combat_page;
+    string_buffer_initialize(&combat_page);
+    assert(render_combat_page(&game, NULL, &combat_page));
+    assert(strstr(combat_page.data, "outgoing-hit") != NULL);
+    assert(strstr(combat_page.data, "PLAYER HIT") != NULL);
+    assert(strstr(combat_page.data, "PLAYER MISS") != NULL);
+    assert(strstr(combat_page.data, "incoming-hit") != NULL ||
+           strstr(combat_page.data, "incoming-miss") != NULL);
+    string_buffer_destroy(&combat_page);
+
     assert(game_fire_player(&game, enemy_row, enemy_column) ==
            GAME_ACTION_ALREADY_TARGETED);
     assert(game.player_shots_fired == 1);
@@ -734,6 +745,8 @@ static void test_http_routes_validate_actions_and_use_prg(void)
     assert(http_handle_request(&game, &request, &response));
     assert(strstr(response.data, "HTTP/1.1 200 OK") != NULL);
     assert(strstr(response.data, "text/css") != NULL);
+    assert(strstr(response.data, ".shot-hit") != NULL);
+    assert(strstr(response.data, ".page-shell{margin:18px auto}") != NULL);
     reset_response(&response);
 
     set_post_form(&request, "/start", "seed=24680&difficulty=3");
@@ -741,6 +754,28 @@ static void test_http_routes_validate_actions_and_use_prg(void)
     assert(strstr(response.data, "HTTP/1.1 303 See Other") != NULL);
     assert(strstr(response.data, "Location: /place") != NULL);
     assert(game.phase == GAME_PHASE_PLACEMENT);
+    reset_response(&response);
+
+    (void)snprintf(request.method, sizeof(request.method), "GET");
+    (void)snprintf(request.path, sizeof(request.path), "/place");
+    assert(http_handle_request(&game, &request, &response));
+    assert(strstr(response.data, "src=\"/app.js\"") != NULL);
+    assert(strstr(response.data, "data-ship-card") != NULL);
+    assert(strstr(response.data, "data-placement-board") != NULL);
+    assert(strstr(response.data, "placement-layout") != NULL);
+    assert(strstr(response.data, "Heading controls") != NULL);
+    reset_response(&response);
+
+    (void)snprintf(request.method, sizeof(request.method), "GET");
+    (void)snprintf(request.path, sizeof(request.path), "/app.js");
+    assert(http_handle_request(&game, &request, &response));
+    assert(strstr(response.data, "HTTP/1.1 200 OK") != NULL);
+    assert(strstr(response.data, "text/javascript") != NULL);
+    assert(strstr(response.data, "dragstart") != NULL);
+    assert(strstr(response.data, "arrowup") != NULL);
+    assert(strstr(response.data, "arrowleft") != NULL);
+    assert(strstr(response.data, "arrowright") != NULL);
+    assert(strstr(response.data, "requestSubmit") != NULL);
     reset_response(&response);
 
     set_post_form(&request, "/place", "ship_id=1&row=9&column=8&direction=3");
