@@ -1,0 +1,7 @@
+battleship.exe
+test_game.exe
+*.o
+*.obj
+*.a
+*.dll
+*.exe
