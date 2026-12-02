@@ -7,6 +7,7 @@ const int shipID[5] = {1, 2, 3, 4, 5};
 
 int main(){
     printf("Compiled");
+    // replace with required function calls and appropriate flow
 }
 
 int setSeed(int inputSeed){
@@ -14,6 +15,7 @@ int setSeed(int inputSeed){
         inputSeed = time(NULL);
     }
     srand(inputSeed);
+    // the seed is entered by the user in th UI
 }
 //call seed from the entered seed from js
 
@@ -123,7 +125,8 @@ int PlaceFunc(int x, int y, int dir, int shipLength, int board[10][10][3], int s
                 section_count++;     
             } 
     }
-
+    // logic being that this function ensures the user to be canonical, the computer however will never need to be corrected as it
+    //accounts for that while placing
     }
 }
 
@@ -149,9 +152,11 @@ int computerPlace(int cBoard[10][10][3], int ShipID[5], int ShipLen[5]){
 
     for (int i = 1; i<=5;i++){
         orientation = 0;
-        orientation = rand() % 4;
+        orientation = rand() % 4; // feel free to change this logic to make it seeded as in the same board pattern is gotten with the same seed
         // this ggives 0,1,2,3. we assign these as NSEW
         //placing logic
+        // Here the computer places a boat randomly based on the seed and then from there it finds the largest rectangular area that is free in the grid
+        // places the boat there and repeat for all the boats, feel free to tweak this to make more sense
         
 
     }
@@ -177,4 +182,10 @@ int PlayerInit(){
     Destroyer == 2; code 5
     */
 
+    int computerAI(){
+        // the core logic is the best battleship strat, i.e go hitting ever other tile starting from the most open tile, use like a heat map or something as needed
+        // make the chance that it chooses the best spot dependent on the difficulty chosen by the user in UI
+    }
+    
 }
+
