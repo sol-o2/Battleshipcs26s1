@@ -152,6 +152,7 @@ int computerPlace(int cBoard[10][10][3], int ShipID[5], int ShipLen[5]){
         orientation = rand() % 4;
         // this ggives 0,1,2,3. we assign these as NSEW
         //placing logic
+        
 
     }
 }
