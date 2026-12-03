@@ -687,6 +687,49 @@ static void test_enemy_untouched_positions_are_not_rendered(void)
     string_buffer_destroy(&second_page);
 }
 
+static void test_finished_game_renders_victory_and_defeat_debriefs(void)
+{
+    GameState game;
+    StringBuffer page;
+    game_initialize(&game);
+    game.phase = GAME_PHASE_FINISHED;
+    game.result = GAME_RESULT_PLAYER_WIN;
+    game.started_at = time(NULL) - 65;
+    game.actual_seed = 4242;
+    game.difficulty = DIFFICULTY_TITAN_PROTOCOL;
+    game.player_shots_fired = 17;
+    game.computer_shots_fired = 12;
+    initialize_test_fleet(game.player_ships);
+    initialize_test_fleet(game.computer_ships);
+    game.player_ships[0].sunk = true;
+    game.player_ships[1].sunk = true;
+    for (size_t ship = 0; ship < SHIP_COUNT; ++ship) {
+        game.computer_ships[ship].sunk = true;
+    }
+
+    string_buffer_initialize(&page);
+    assert(render_combat_page(&game, NULL, &page));
+    assert(strstr(page.data, "result-victory") != NULL);
+    assert(strstr(page.data, "MISSION SUCCESS") != NULL);
+    assert(strstr(page.data, "TOTAL SHOTS") != NULL);
+    assert(strstr(page.data, "03 / 05") != NULL);
+    assert(strstr(page.data, "00 / 05") != NULL);
+    assert(strstr(page.data, "4242") != NULL);
+    assert(strstr(page.data, "Titan Protocol") != NULL);
+    string_buffer_destroy(&page);
+
+    game.result = GAME_RESULT_COMPUTER_WIN;
+    for (size_t ship = 0; ship < SHIP_COUNT; ++ship) {
+        game.player_ships[ship].sunk = true;
+        game.computer_ships[ship].sunk = false;
+    }
+    string_buffer_initialize(&page);
+    assert(render_combat_page(&game, NULL, &page));
+    assert(strstr(page.data, "result-defeat") != NULL);
+    assert(strstr(page.data, "MISSION FAILED") != NULL);
+    string_buffer_destroy(&page);
+}
+
 static void test_render_escapes_dynamic_notices(void)
 {
     GameState game;
@@ -701,7 +744,7 @@ static void test_render_escapes_dynamic_notices(void)
     assert(strstr(page.data, "&lt;script&gt;") != NULL);
     assert(strstr(page.data, "<script>") == NULL);
     assert(strstr(page.data, "src=\"/app.js\"") != NULL);
-    assert(strstr(page.data, "HOLD THE <em>LINE</em>") != NULL);
+    assert(strstr(page.data, "PREPARE FOR <em>DEPLOYMENT</em>") != NULL);
     assert(strstr(page.data, "data-difficulty-step=\"5\"") != NULL);
     assert(strstr(page.data, "data-difficulty-name>Training Sim") != NULL);
     string_buffer_destroy(&page);
@@ -751,8 +794,14 @@ static void test_http_routes_validate_actions_and_use_prg(void)
     assert(strstr(response.data, "HTTP/1.1 200 OK") != NULL);
     assert(strstr(response.data, "text/css") != NULL);
     assert(strstr(response.data, ".shot-hit") != NULL);
-    assert(strstr(response.data, ".page-shell{margin:18px auto}") != NULL);
+    assert(strstr(response.data, "--bg:#101419") != NULL);
+    assert(strstr(
+               response.data,
+               ".boards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))"
+           ) != NULL);
     assert(strstr(response.data, ".difficulty-scale span.active") != NULL);
+    assert(strstr(response.data, "button:focus-visible") != NULL);
+    assert(strstr(response.data, "@media(prefers-reduced-motion:reduce)") != NULL);
     reset_response(&response);
 
     set_post_form(&request, "/start", "seed=24680&difficulty=3");
@@ -769,7 +818,7 @@ static void test_http_routes_validate_actions_and_use_prg(void)
     assert(strstr(response.data, "data-ship-card") != NULL);
     assert(strstr(response.data, "data-placement-board") != NULL);
     assert(strstr(response.data, "placement-layout") != NULL);
-    assert(strstr(response.data, "Heading controls") != NULL);
+    assert(strstr(response.data, "ORIENTATION /") != NULL);
     reset_response(&response);
 
     (void)snprintf(request.method, sizeof(request.method), "GET");
@@ -785,6 +834,8 @@ static void test_http_routes_validate_actions_and_use_prg(void)
     assert(strstr(response.data, "difficultyNames") != NULL);
     assert(strstr(response.data, "data-difficulty-step") != NULL);
     assert(strstr(response.data, "--range-progress") != NULL);
+    assert(strstr(response.data, "querySelectorAll('[data-elapsed-timer]')") != NULL);
+    assert(strstr(response.data, "setInterval(updateTimer,1000)") != NULL);
     reset_response(&response);
 
     set_post_form(&request, "/place", "ship_id=1&row=9&column=8&direction=3");
@@ -815,7 +866,11 @@ static void test_http_routes_validate_actions_and_use_prg(void)
     assert(http_handle_request(&game, &request, &response));
     assert(strstr(response.data, "HTTP/1.1 200 OK") != NULL);
     assert(strstr(response.data, "action=\"/fire\"") != NULL);
-    assert(strstr(response.data, "http-equiv=\"refresh\"") != NULL);
+    assert(strstr(response.data, "src=\"/app.js\"") != NULL);
+    assert(strstr(response.data, "data-elapsed-timer") != NULL);
+    assert(strstr(response.data, "http-equiv=\"refresh\"") == NULL);
+    assert(strstr(response.data, "FRONTIER <em>ENGAGEMENT</em>") != NULL);
+    assert(strstr(response.data, "Fire at sector 01-A") != NULL);
     reset_response(&response);
 
     set_post_form(&request, "/fire", "row=0&column=0");
@@ -862,6 +917,7 @@ int main(void)
     test_http_parser_handles_partial_requests_and_forms();
     test_http_rejects_malformed_and_oversized_requests();
     test_enemy_untouched_positions_are_not_rendered();
+    test_finished_game_renders_victory_and_defeat_debriefs();
     test_render_escapes_dynamic_notices();
     test_http_routes_validate_actions_and_use_prg();
 

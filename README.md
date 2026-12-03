@@ -36,12 +36,14 @@ build_tests.bat
 3. Select an unshot hostile-grid cell to fire. The computer responds once.
 4. Restart from the result screen to configure another game.
 
-Placement interactions are generated in C and served from `/app.js`; this route
-is not backed by a separately maintained JavaScript file. Shot markers use
-distinct impact and splash styles for each fleet's incoming and outgoing shots.
-The combat page refreshes about once per second with an HTML meta refresh so the
-elapsed time can update. This reloads the whole page and therefore may cause
-visible refreshes and additional local HTTP requests.
+Placement interactions and the combat stopwatch are generated in C and served
+from `/app.js`; there is no separately maintained JavaScript file. The timer
+uses the server-rendered elapsed time as its starting value and updates locally
+once per second without reloading the page or changing game state. Game actions
+remain POST requests handled by the server.
+
+The mandatory Titanfall-inspired visual specification is documented in
+[`docs/titanfall_visual_direction.md`](docs/titanfall_visual_direction.md).
 
 ## Module map
 
